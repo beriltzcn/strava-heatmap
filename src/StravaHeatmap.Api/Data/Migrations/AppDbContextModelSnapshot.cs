@@ -35,6 +35,9 @@ namespace StravaHeatmap.Api.Data.Migrations
                     b.Property<int>("ElapsedTimeSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Location")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("MovingTimeSeconds")
                         .HasColumnType("INTEGER");
 

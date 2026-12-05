@@ -53,6 +53,7 @@ function App() {
   const [mode, setMode] = useState<MapMode>('routes')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null)
@@ -167,9 +168,66 @@ function App() {
           startDate: a.startDate,
           distanceKm: a.distanceKm,
           movingTimeMinutes: a.movingTimeMinutes,
+          location: a.location,
           points: decodePolyline(a.polyline!),
         })),
     [activities],
+  )
+
+  const hasPendingLocations = useMemo(
+    () => activities.some((a) => a.hasRoute && !a.location),
+    [activities],
+  )
+
+  // Poll gently while background reverse-geocoding fills in missing locations.
+  useEffect(() => {
+    if (!hasPendingLocations) return
+
+    let attempts = 0
+    const intervalId = window.setInterval(async () => {
+      attempts += 1
+      if (attempts > 15) {
+        window.clearInterval(intervalId)
+        return
+      }
+
+      try {
+        const data = await fetchActivities(filters)
+        setActivities(data.activities)
+        setSportTypes(data.sportTypes)
+      } catch {
+        // Ignore transient polling errors; user can still use existing data.
+      }
+    }, 4000)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [hasPendingLocations, filters])
+
+  const visibleRoutes = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase()
+    if (!query) return routes
+
+    return routes.filter((route) => {
+      const name = (route.name ?? '').toLocaleLowerCase()
+      const sport = (route.sportType ?? '').toLocaleLowerCase()
+      const formattedSport = route.sportType
+        ? formatSportType(route.sportType).toLocaleLowerCase()
+        : ''
+      const location = (route.location ?? '').toLocaleLowerCase()
+      return (
+        name.includes(query) ||
+        sport.includes(query) ||
+        formattedSport.includes(query) ||
+        location.includes(query)
+      )
+    })
+  }, [routes, searchQuery])
+
+  const activeSelectedId = useMemo(
+    () => (visibleRoutes.some((r) => r.id === selectedId) ? selectedId : null),
+    [visibleRoutes, selectedId],
   )
 
   if (loading) {
@@ -195,6 +253,7 @@ function App() {
 
   const isConnected = stravaStatus?.connected ?? false
   const hasActiveFilters = Boolean(filters.sportType || filters.from || filters.to)
+  const hasActiveSearch = Boolean(searchQuery.trim())
 
   return (
     <div className="app-shell">
@@ -210,7 +269,7 @@ function App() {
         </div>
 
         <span className="count-pill">
-          {routes.length} {routes.length === 1 ? 'route' : 'routes'}
+          {visibleRoutes.length} {visibleRoutes.length === 1 ? 'route' : 'routes'}
         </span>
 
         {isConnected && (
@@ -366,7 +425,7 @@ function App() {
         )}
 
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
-          {selectedId !== null && (
+          {activeSelectedId !== null && (
             <button
               type="button"
               className="btn btn-ghost"
@@ -391,70 +450,153 @@ function App() {
           <aside className="activity-sidebar" aria-label="Activity list">
             <div className="sidebar-header">
               <span>Activities</span>
-              <span className="count-pill">{routes.length}</span>
+              <span className="count-pill">
+                {hasActiveSearch ? `${visibleRoutes.length} / ${routes.length}` : routes.length}
+              </span>
+            </div>
+
+            <div className="sidebar-search">
+              <div className="search-input-wrap">
+                <svg
+                  className="search-icon"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="text"
+                  className="search-input"
+                  aria-label="Search activities"
+                  placeholder="Search by name, sport, or location..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                {hasActiveSearch && (
+                  <button
+                    type="button"
+                    className="search-clear"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="activity-list">
-              {routes.map((route) => {
-                const isSelected = route.id === selectedId
-                const dateLabel = new Date(route.startDate).toLocaleDateString(undefined, {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                })
+              {visibleRoutes.length === 0 ? (
+                <div className="sidebar-empty">
+                  <p>
+                    {hasActiveSearch
+                      ? `No activities match "${searchQuery.trim()}".`
+                      : 'No activities with GPS data.'}
+                  </p>
+                  {hasActiveSearch && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      Clear search
+                    </button>
+                  )}
+                </div>
+              ) : (
+                visibleRoutes.map((route) => {
+                  const isSelected = route.id === activeSelectedId
+                  const dateLabel = new Date(route.startDate).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })
 
-                return (
-                  <button
-                    key={route.id}
-                    type="button"
-                    className={`activity-item ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() => setSelectedId(isSelected ? null : route.id)}
-                  >
-                    <div className="activity-title">
-                      {route.name ?? 'Untitled activity'}
-                    </div>
-                    <div className="activity-meta">
-                      <span>{route.sportType ? formatSportType(route.sportType) : 'Activity'}</span>
-                      <span>·</span>
-                      <span>{route.distanceKm} km</span>
-                      <span>·</span>
-                      <span>{route.movingTimeMinutes} min</span>
-                    </div>
-                    <div className="activity-date">{dateLabel}</div>
-                  </button>
-                )
-              })}
+                  return (
+                    <button
+                      key={route.id}
+                      type="button"
+                      className={`activity-item ${isSelected ? 'is-selected' : ''}`}
+                      onClick={() => setSelectedId(isSelected ? null : route.id)}
+                    >
+                      <div className="activity-title">
+                        {route.name ?? 'Untitled activity'}
+                      </div>
+                      <div className="activity-meta">
+                        <span>{route.sportType ? formatSportType(route.sportType) : 'Activity'}</span>
+                        <span>·</span>
+                        <span>{route.distanceKm} km</span>
+                        <span>·</span>
+                        <span>{route.movingTimeMinutes} min</span>
+                      </div>
+                      <div className="activity-footer">
+                        {route.location && (
+                          <span className="activity-location">
+                            <svg
+                              width="11"
+                              height="11"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.3"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                              <circle cx="12" cy="10" r="3" />
+                            </svg>
+                            <span>{route.location}</span>
+                          </span>
+                        )}
+                        <span className="activity-date">{dateLabel}</span>
+                      </div>
+                    </button>
+                  )
+                })
+              )}
             </div>
           </aside>
         )}
 
         <div className="map-stage">
           <RouteMap
-            routes={routes}
+            routes={visibleRoutes}
             mode={mode}
-            selectedId={selectedId}
+            selectedId={activeSelectedId}
             onSelectRoute={setSelectedId}
           />
 
-          {routes.length === 0 && (
+          {visibleRoutes.length === 0 && (
             <div className="map-empty-overlay">
               <div className="map-empty-card">
                 <h2>
-                  {hasActiveFilters ? 'No routes match your filters' : 'No GPS routes yet'}
+                  {hasActiveSearch || hasActiveFilters
+                    ? 'No routes match your filters'
+                    : 'No GPS routes yet'}
                 </h2>
                 <p>
-                  {hasActiveFilters
-                    ? 'Try adjusting the sport type or date range.'
+                  {hasActiveSearch || hasActiveFilters
+                    ? 'Try adjusting your search or filter criteria.'
                     : isConnected
                       ? 'Click Sync to import your Strava activities onto the map.'
                       : 'Connect your Strava account and sync to see your routes.'}
                 </p>
-                {hasActiveFilters ? (
+                {hasActiveSearch || hasActiveFilters ? (
                   <button
                     type="button"
                     className="btn btn-primary"
                     onClick={() => {
                       setSelectedId(null)
+                      setSearchQuery('')
                       setFilters(INITIAL_FILTERS)
                     }}
                   >

@@ -40,9 +40,19 @@ builder.Services.AddHttpClient<StravaApiService>(client =>
     client.Timeout = TimeSpan.FromSeconds(60);
 });
 
-// Connection and token management.
+// OpenStreetMap Nominatim client for reverse-geocoding route start points.
+builder.Services.AddHttpClient<GeocodingService>(client =>
+{
+    client.BaseAddress = new Uri("https://nominatim.openstreetmap.org");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("StravaHeatmap/1.0 (+https://github.com/beriltzcn/strava-heatmap)");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+
+// Connection, token, sync, and background location enrichment.
 builder.Services.AddScoped<StravaConnectionService>();
 builder.Services.AddScoped<StravaSyncService>();
+builder.Services.AddSingleton<LocationEnrichmentSignal>();
+builder.Services.AddHostedService<LocationEnrichmentService>();
 
 // Session: keeps the OAuth state value on the server for a short while.
 // The data stays on the server; the browser only gets a cookie identifier.

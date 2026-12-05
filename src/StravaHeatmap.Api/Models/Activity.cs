@@ -26,6 +26,9 @@ public class Activity
     // The encoded route. Empty for indoor activities without GPS data.
     public string? SummaryPolyline { get; set; }
 
+    // Human-readable location resolved from the route's start coordinates (e.g. "Berlin, DE").
+    public string? Location { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
 }

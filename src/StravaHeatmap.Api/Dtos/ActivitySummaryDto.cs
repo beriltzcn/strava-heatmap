@@ -11,4 +11,5 @@ public class ActivitySummaryDto
     public double ElevationGainMeters { get; set; }
     public bool HasRoute { get; set; }
     public string? Polyline { get; set; }
+    public string? Location { get; set; }
 }

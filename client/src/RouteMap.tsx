@@ -29,14 +29,14 @@ function FitBounds({
         if (routes.length === 0) return
 
         const targetRoutes =
-            selectedId !== null ? routes.filter((r) => r.id === selectedId) : routes
+            selectedId != null ? routes.filter((r) => r.id === selectedId) : routes
 
         const points = targetRoutes.flatMap((route) => route.points)
         if (points.length === 0) return
 
         map.fitBounds(points, {
             padding: [40, 40],
-            maxZoom: selectedId !== null ? 15 : undefined,
+            maxZoom: selectedId != null ? 15 : undefined,
         })
     }, [map, routes, selectedId])
 
@@ -75,7 +75,7 @@ url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 { mode === 'routes' &&
     routes.map((route) => {
         const isSelected = route.id === selectedId
-        const hasSelection = selectedId !== null
+        const hasSelection = selectedId != null
 
         return (
             <Polyline
@@ -93,6 +93,7 @@ url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             >
         <Tooltip sticky >
         <strong>{ route.name ?? 'Untitled activity' } </strong>
+        { route.location && <div>{ route.location }</div> }
         <div>
                   { route.distanceKm } km · { route.movingTimeMinutes } min
     </div>

@@ -16,17 +16,20 @@ public class StravaSyncService
     private readonly StravaConnectionService _connections;
     private readonly StravaApiService _stravaApi;
     private readonly ILogger<StravaSyncService> _logger;
+    private readonly LocationEnrichmentSignal? _locationSignal;
 
     public StravaSyncService(
         AppDbContext db,
         StravaConnectionService connections,
         StravaApiService stravaApi,
-        ILogger<StravaSyncService> logger)
+        ILogger<StravaSyncService> logger,
+        LocationEnrichmentSignal? locationSignal = null)
     {
         _db = db;
         _connections = connections;
         _stravaApi = stravaApi;
         _logger = logger;
+        _locationSignal = locationSignal;
     }
 
     public async Task<SyncResult> SyncAsync(int maxPages, CancellationToken ct)
@@ -85,6 +88,11 @@ public class StravaSyncService
             }
 
             page++;
+        }
+
+        if (added > 0 || updated > 0)
+        {
+            _locationSignal?.Trigger();
         }
 
         return new SyncResult(added, updated, page);

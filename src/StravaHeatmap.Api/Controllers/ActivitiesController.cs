@@ -65,7 +65,8 @@ public class ActivitiesController : ControllerBase
                 a.DistanceMeters,
                 a.MovingTimeSeconds,
                 a.TotalElevationGain,
-                a.SummaryPolyline
+                a.SummaryPolyline,
+                a.Location
             })
             .ToListAsync(ct);
 
@@ -96,7 +97,8 @@ public class ActivitiesController : ControllerBase
                 MovingTimeMinutes = (int)Math.Round(a.MovingTimeSeconds / 60.0),
                 ElevationGainMeters = a.TotalElevationGain,
                 HasRoute = !string.IsNullOrEmpty(a.SummaryPolyline),
-                Polyline = a.SummaryPolyline
+                Polyline = a.SummaryPolyline,
+                Location = a.Location
             })
             .ToList();
 

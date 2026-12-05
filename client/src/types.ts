@@ -10,6 +10,7 @@ export interface ActivitySummary {
   elevationGainMeters: number
   hasRoute: boolean
   polyline: string | null
+  location: string | null
 }
 
 export interface ActivitiesResponse {
@@ -39,5 +40,6 @@ export interface RouteLine {
     startDate: string
     distanceKm: number
     movingTimeMinutes: number
+    location: string | null
     points: [number, number][]
 }
