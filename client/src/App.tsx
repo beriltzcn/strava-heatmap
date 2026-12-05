@@ -51,6 +51,8 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<MapMode>('routes')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null)
@@ -160,6 +162,11 @@ function App() {
         .filter((a) => a.polyline)
         .map((a) => ({
           id: a.id,
+          name: a.name,
+          sportType: a.sportType,
+          startDate: a.startDate,
+          distanceKm: a.distanceKm,
+          movingTimeMinutes: a.movingTimeMinutes,
           points: decodePolyline(a.polyline!),
         })),
     [activities],
@@ -301,7 +308,10 @@ function App() {
             className="filter-control"
             aria-label="Filter by sport type"
             value={filters.sportType}
-            onChange={(e) => setFilters((prev) => ({ ...prev, sportType: e.target.value }))}
+            onChange={(e) => {
+              setSelectedId(null)
+              setFilters((prev) => ({ ...prev, sportType: e.target.value }))
+            }}
           >
             <option value="">All sports</option>
             {sportTypes.map((type) => (
@@ -320,7 +330,10 @@ function App() {
             type="date"
             value={filters.from}
             max={filters.to || undefined}
-            onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value }))}
+            onChange={(e) => {
+              setSelectedId(null)
+              setFilters((prev) => ({ ...prev, from: e.target.value }))
+            }}
           />
         </label>
 
@@ -332,7 +345,10 @@ function App() {
             type="date"
             value={filters.to}
             min={filters.from || undefined}
-            onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value }))}
+            onChange={(e) => {
+              setSelectedId(null)
+              setFilters((prev) => ({ ...prev, to: e.target.value }))
+            }}
           />
         </label>
 
@@ -340,54 +356,128 @@ function App() {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => setFilters(INITIAL_FILTERS)}
+            onClick={() => {
+              setSelectedId(null)
+              setFilters(INITIAL_FILTERS)
+            }}
           >
             × Clear filters
           </button>
         )}
+
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+          {selectedId !== null && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setSelectedId(null)}
+            >
+              Show all routes
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            style={{ height: 30, fontSize: 12.5 }}
+            onClick={() => setSidebarOpen((open) => !open)}
+          >
+            {sidebarOpen ? 'Hide list' : 'Show list'}
+          </button>
+        </div>
       </div>
 
-      <div className="map-stage">
-        <RouteMap routes={routes} mode={mode} />
-
-        {routes.length === 0 && (
-          <div className="map-empty-overlay">
-            <div className="map-empty-card">
-              <h2>
-                {hasActiveFilters ? 'No routes match your filters' : 'No GPS routes yet'}
-              </h2>
-              <p>
-                {hasActiveFilters
-                  ? 'Try adjusting the sport type or date range.'
-                  : isConnected
-                    ? 'Click Sync to import your Strava activities onto the map.'
-                    : 'Connect your Strava account and sync to see your routes.'}
-              </p>
-              {hasActiveFilters ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setFilters(INITIAL_FILTERS)}
-                >
-                  Clear filters
-                </button>
-              ) : !isConnected ? (
-                <a href="/api/strava/connect" className="btn btn-accent">
-                  Connect Strava
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleSync}
-                  disabled={syncing}
-                >
-                  {syncing ? 'Syncing...' : 'Sync activities'}
-                </button>
-              )}
+      <div className="main-workspace">
+        {sidebarOpen && (
+          <aside className="activity-sidebar" aria-label="Activity list">
+            <div className="sidebar-header">
+              <span>Activities</span>
+              <span className="count-pill">{routes.length}</span>
             </div>
-          </div>
+
+            <div className="activity-list">
+              {routes.map((route) => {
+                const isSelected = route.id === selectedId
+                const dateLabel = new Date(route.startDate).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                })
+
+                return (
+                  <button
+                    key={route.id}
+                    type="button"
+                    className={`activity-item ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => setSelectedId(isSelected ? null : route.id)}
+                  >
+                    <div className="activity-title">
+                      {route.name ?? 'Untitled activity'}
+                    </div>
+                    <div className="activity-meta">
+                      <span>{route.sportType ? formatSportType(route.sportType) : 'Activity'}</span>
+                      <span>·</span>
+                      <span>{route.distanceKm} km</span>
+                      <span>·</span>
+                      <span>{route.movingTimeMinutes} min</span>
+                    </div>
+                    <div className="activity-date">{dateLabel}</div>
+                  </button>
+                )
+              })}
+            </div>
+          </aside>
         )}
+
+        <div className="map-stage">
+          <RouteMap
+            routes={routes}
+            mode={mode}
+            selectedId={selectedId}
+            onSelectRoute={setSelectedId}
+          />
+
+          {routes.length === 0 && (
+            <div className="map-empty-overlay">
+              <div className="map-empty-card">
+                <h2>
+                  {hasActiveFilters ? 'No routes match your filters' : 'No GPS routes yet'}
+                </h2>
+                <p>
+                  {hasActiveFilters
+                    ? 'Try adjusting the sport type or date range.'
+                    : isConnected
+                      ? 'Click Sync to import your Strava activities onto the map.'
+                      : 'Connect your Strava account and sync to see your routes.'}
+                </p>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setSelectedId(null)
+                      setFilters(INITIAL_FILTERS)
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                ) : !isConnected ? (
+                  <a href="/api/strava/connect" className="btn btn-accent">
+                    Connect Strava
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleSync}
+                    disabled={syncing}
+                  >
+                    {syncing ? 'Syncing...' : 'Sync activities'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
