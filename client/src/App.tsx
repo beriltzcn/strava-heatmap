@@ -165,29 +165,50 @@ function App() {
     [activities],
   )
 
-  if (loading) return <p style={{ padding: 24 }}>Loading...</p>
-  if (error) return <p style={{ padding: 24, color: '#b91c1c' }}>Error: {error}</p>
+  if (loading) {
+    return (
+      <div className="state-screen">
+        <div className="state-card">
+          <svg className="spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+          </svg>
+          <span>Loading activities...</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="state-screen">
+        <div className="state-card is-error">Error: {error}</div>
+      </div>
+    )
+  }
 
   const isConnected = stravaStatus?.connected ?? false
   const hasActiveFilters = Boolean(filters.sportType || filters.from || filters.to)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <header
-        style={{
-          padding: '12px 20px',
-          borderBottom: '1px solid #e5e7eb',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <strong>StravaHeatmap</strong>
-        <span style={{ color: '#6b7280' }}>{routes.length} routes</span>
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 17l6-6 4 4 8-8" />
+              <path d="M17 7h4v4" />
+            </svg>
+          </span>
+          <span>StravaHeatmap</span>
+        </div>
+
+        <span className="count-pill">
+          {routes.length} {routes.length === 1 ? 'route' : 'routes'}
+        </span>
 
         {isConnected && (
-          <span style={{ color: '#059669', fontSize: 14 }}>
+          <span className="status-badge">
+            <span className="status-dot" aria-hidden="true" />
             {stravaStatus?.athleteName
               ? `Connected as ${stravaStatus.athleteName}`
               : 'Strava connected'}
@@ -195,74 +216,92 @@ function App() {
         )}
 
         {message && (
-          <span style={{ color: message.isError ? '#b91c1c' : '#2563eb' }}>
-            {message.text}
-          </span>
+          <div className={`header-toast ${message.isError ? 'is-error' : ''}`} role="status">
+            <span>{message.text}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="Dismiss message"
+              onClick={() => setMessage(null)}
+            >
+              ×
+            </button>
+          </div>
         )}
 
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="header-actions">
           <a
             href="/api/strava/connect"
-            style={{
-              padding: '6px 14px',
-              border: isConnected ? '1px solid #d1d5db' : '1px solid #fc4c02',
-              borderRadius: 4,
-              textDecoration: 'none',
-              fontSize: 14,
-              background: isConnected ? '#ffffff' : '#fc4c02',
-              color: isConnected ? 'inherit' : '#ffffff',
-              fontWeight: isConnected ? undefined : 500,
-            }}
+            className={`btn ${isConnected ? '' : 'btn-accent'}`}
           >
-            {isConnected ? 'Reconnect Strava' : 'Connect Strava'}
+            {isConnected ? 'Reconnect' : 'Connect Strava'}
           </a>
 
           <button
+            type="button"
             onClick={handleSync}
             disabled={syncing || !isConnected}
             title={isConnected ? undefined : 'Connect your Strava account first'}
-            style={{ padding: '6px 14px', cursor: syncing || !isConnected ? 'not-allowed' : 'pointer' }}
+            className="btn btn-primary"
           >
-            {syncing ? 'Syncing...' : 'Sync with Strava'}
+            <svg
+              className={syncing ? 'spin' : undefined}
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span>{syncing ? 'Syncing...' : 'Sync'}</span>
           </button>
 
-          <button
-            onClick={() => setMode('routes')}
-            disabled={mode === 'routes'}
-            style={{ padding: '6px 14px', cursor: 'pointer' }}
-          >
-            Routes
-          </button>
+          <div className="segmented" role="group" aria-label="Map display mode">
+            <button
+              type="button"
+              onClick={() => setMode('routes')}
+              className={`segmented-btn ${mode === 'routes' ? 'is-active' : ''}`}
+              aria-pressed={mode === 'routes'}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="6" cy="19" r="3" />
+                <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+                <circle cx="18" cy="5" r="3" />
+              </svg>
+              <span>Routes</span>
+            </button>
 
-          <button
-            onClick={() => setMode('heat')}
-            disabled={mode === 'heat'}
-            style={{ padding: '6px 14px', cursor: 'pointer' }}
-          >
-            Heatmap
-          </button>
+            <button
+              type="button"
+              onClick={() => setMode('heat')}
+              className={`segmented-btn ${mode === 'heat' ? 'is-active' : ''}`}
+              aria-pressed={mode === 'heat'}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 2c1 4-2 6-2 10a4 4 0 0 0 8 0c0-3-2-5-2-8 3 2 5 5 5 9a9 9 0 1 1-18 0c0-4 3-7 9-11z" />
+              </svg>
+              <span>Heatmap</span>
+            </button>
+          </div>
         </div>
       </header>
 
-      <div
-        style={{
-          padding: '8px 20px',
-          borderBottom: '1px solid #e5e7eb',
-          background: '#f9fafb',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-          fontSize: 14,
-        }}
-      >
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ color: '#4b5563' }}>Sport</span>
+      <div className="filter-bar">
+        <label className="filter-field">
+          <span>Sport</span>
           <select
+            className="filter-control"
             aria-label="Filter by sport type"
             value={filters.sportType}
             onChange={(e) => setFilters((prev) => ({ ...prev, sportType: e.target.value }))}
-            style={{ padding: '4px 8px' }}
           >
             <option value="">All sports</option>
             {sportTypes.map((type) => (
@@ -273,43 +312,82 @@ function App() {
           </select>
         </label>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ color: '#4b5563' }}>From</span>
+        <label className="filter-field">
+          <span>From</span>
           <input
+            className="filter-control"
             aria-label="From date"
             type="date"
             value={filters.from}
             max={filters.to || undefined}
             onChange={(e) => setFilters((prev) => ({ ...prev, from: e.target.value }))}
-            style={{ padding: '3px 8px' }}
           />
         </label>
 
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ color: '#4b5563' }}>To</span>
+        <label className="filter-field">
+          <span>To</span>
           <input
+            className="filter-control"
             aria-label="To date"
             type="date"
             value={filters.to}
             min={filters.from || undefined}
             onChange={(e) => setFilters((prev) => ({ ...prev, to: e.target.value }))}
-            style={{ padding: '3px 8px' }}
           />
         </label>
 
         {hasActiveFilters && (
           <button
             type="button"
+            className="btn btn-ghost"
             onClick={() => setFilters(INITIAL_FILTERS)}
-            style={{ padding: '4px 10px', cursor: 'pointer' }}
           >
-            Clear filters
+            × Clear filters
           </button>
         )}
       </div>
 
-      <div style={{ flex: 1, minHeight: 0 }}>
+      <div className="map-stage">
         <RouteMap routes={routes} mode={mode} />
+
+        {routes.length === 0 && (
+          <div className="map-empty-overlay">
+            <div className="map-empty-card">
+              <h2>
+                {hasActiveFilters ? 'No routes match your filters' : 'No GPS routes yet'}
+              </h2>
+              <p>
+                {hasActiveFilters
+                  ? 'Try adjusting the sport type or date range.'
+                  : isConnected
+                    ? 'Click Sync to import your Strava activities onto the map.'
+                    : 'Connect your Strava account and sync to see your routes.'}
+              </p>
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setFilters(INITIAL_FILTERS)}
+                >
+                  Clear filters
+                </button>
+              ) : !isConnected ? (
+                <a href="/api/strava/connect" className="btn btn-accent">
+                  Connect Strava
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleSync}
+                  disabled={syncing}
+                >
+                  {syncing ? 'Syncing...' : 'Sync activities'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
