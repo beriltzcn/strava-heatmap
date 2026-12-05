@@ -9,12 +9,14 @@ database, and no third party sees it.
 
 ## Features
 
-- **Strava OAuth** — connect your account in a couple of clicks, no password sharing
-- **Automatic token refresh** — keeps working after Strava's short-lived access tokens expire
-- **Local storage** — activities are saved in SQLite, so the map loads without calling Strava
-- **Route view** — every activity with GPS data drawn on OpenStreetMap
-- **Heatmap view** — density map that shows where you go most often
-- **One-click sync** — pull the latest activities from Strava
+- **Strava OAuth** — connect or reconnect your account straight from the header, with automatic redirect back to the app
+- **Automatic token refresh** — keeps working after Strava's short-lived access tokens expire, with concurrency-safe refresh
+- **Local storage** — activities and resolved locations are saved in SQLite, so the map loads without calling Strava
+- **Route & heatmap views** — toggle between individual GPS routes and a density heatmap on OpenStreetMap
+- **Activity sidebar & zoom-to-route** — browse activities, hover routes for details, and click any activity to highlight and zoom straight to it
+- **Filters & instant search** — filter by sport type and date range, or search by activity name, sport, or location
+- **Automatic location lookup** — resolves each route's start coordinates into a city and country label via OpenStreetMap Nominatim
+- **One-click sync** — pull the latest activities from Strava with the **Sync** button
 
 ## Screenshot
 
@@ -57,10 +59,10 @@ dotnet user-secrets set "Strava:ClientSecret" "YOUR_CLIENT_SECRET" --project src
 ### 3. Run the backend
 
 ```bash
-dotnet run --project src/StravaHeatmap.Api
+dotnet run --project src/StravaHeatmap.Api --launch-profile https
 ```
 
-The API listens on <https://localhost:7050>.
+The API listens on <https://localhost:7050> (use `--launch-profile https` so it matches the Vite `/api` proxy and Strava `RedirectUri`). Pending EF Core migrations are applied automatically on startup.
 
 ### 4. Run the frontend
 
@@ -77,8 +79,8 @@ there is no CORS configuration to worry about.
 
 ### 5. Connect Strava and import activities
 
-Open <http://localhost:5173>, click **Connect Strava** (or open <https://localhost:7050/api/strava/connect>) and authorize the application.
-Then press **Sync with Strava** in the UI to import your activities.
+Open <http://localhost:5173>, click **Connect Strava** (or open <https://localhost:7050/api/strava/connect>) and authorize the application. You will be redirected back to the UI automatically.
+Then click **Sync** in the header to import your activities.
 
 ## Docker
 
@@ -106,7 +108,7 @@ src/StravaHeatmap.Api/    ASP.NET Core Web API, EF Core, Strava integration
   Dtos/                   Shapes of the data sent to the frontend
   Models/                 Database entities
   Options/                Strongly typed configuration
-  Services/               Strava client, token refresh, sync logic
+  Services/               Strava client, token refresh, sync logic, reverse geocoding
 tests/                    Automated tests
 client/                   React + TypeScript frontend (Vite)
 ```
@@ -114,12 +116,16 @@ client/                   React + TypeScript frontend (Vite)
 ## How it works
 
 The backend talks to the Strava API and stores activities in a local SQLite
-database. Strava access tokens expire every six hours, so every API call first
-checks the expiry and refreshes the token when needed.
+database, applying EF Core migrations automatically on startup. Strava access
+tokens expire every six hours, so API calls check expiry and refresh the token
+safely under a lock when needed. A background worker reverse-geocodes each
+route's start coordinate via OpenStreetMap Nominatim (respecting the 1 req/s
+rate limit and caching results locally in SQLite).
 
 The frontend fetches activities from `/api/activities`, decodes Strava's encoded
-polylines into coordinates and draws them with Leaflet on OpenStreetMap tiles.
-The heatmap uses the same coordinates, projected into a density layer.
+polylines into coordinates, and renders them with Leaflet on OpenStreetMap tiles
+alongside an interactive sidebar, filters, and search. The heatmap uses the same
+coordinates projected into a density layer.
 
 ## Roadmap
 
@@ -130,6 +136,8 @@ The heatmap uses the same coordinates, projected into a density layer.
 - [x] Route map
 - [x] Heatmap
 - [x] Filters (date range, sport type)
+- [x] Activity sidebar, search, and zoom-to-route
+- [x] Reverse-geocoded activity locations
 - [ ] Statistics panel
 - [ ] Automated tests for the sync logic
 
