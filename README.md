@@ -20,7 +20,7 @@ database, and no third party sees it.
 
 ## Screenshot
 
-<img width="2012" height="1663" alt="image" src="https://github.com/user-attachments/assets/e6fac38d-4ee3-47cd-9412-5ed4197a0818" />
+<img width="1891" height="819" alt="image" src="https://github.com/user-attachments/assets/5e0d92e0-8ccd-4503-91d1-83bda1cdce58" />
 
 ## Requirements
 
