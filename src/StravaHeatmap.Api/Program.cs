@@ -59,12 +59,24 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
+// Apply any pending EF Core migrations on startup so fresh databases (e.g. Docker volumes) are ready.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+var configuredUrls = builder.Configuration["ASPNETCORE_URLS"];
+if (app.Environment.IsDevelopment() ||
+    (configuredUrls?.Contains("https://", StringComparison.OrdinalIgnoreCase) ?? false))
+{
+    app.UseHttpsRedirection();
+}
 
 // In production the built React app is served from the wwwroot folder.
 // During development that folder is empty and Vite serves the frontend instead.

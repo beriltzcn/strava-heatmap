@@ -9,7 +9,7 @@ export default defineConfig({
       '/api': {
         target: 'https://localhost:7050',
         changeOrigin: true,
-        secure: false, // yerel gelistirme sertifikasi dogrulanamaz
+        secure: false, // local development certificate cannot be verified
       },
     },
   },

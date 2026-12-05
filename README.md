@@ -77,7 +77,7 @@ there is no CORS configuration to worry about.
 
 ### 5. Connect Strava and import activities
 
-Open <https://localhost:7050/api/strava/connect> and authorize the application.
+Open <http://localhost:5173>, click **Connect Strava** (or open <https://localhost:7050/api/strava/connect>) and authorize the application.
 Then press **Sync with Strava** in the UI to import your activities.
 
 ## Docker
@@ -129,7 +129,7 @@ The heatmap uses the same coordinates, projected into a density layer.
 - [x] Polyline decoding
 - [x] Route map
 - [x] Heatmap
-- [ ] Filters (date range, sport type)
+- [x] Filters (date range, sport type)
 - [ ] Statistics panel
 - [ ] Automated tests for the sync logic
 

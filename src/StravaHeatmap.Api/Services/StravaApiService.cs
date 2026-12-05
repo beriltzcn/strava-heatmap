@@ -1,5 +1,4 @@
 ﻿using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using StravaHeatmap.Api.Dtos;
 
 namespace StravaHeatmap.Api.Services;
@@ -19,37 +18,19 @@ public class StravaApiService
     public async Task<List<StravaActivityDto>> GetActivitiesAsync(
         string accessToken, int page, int perPage, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(
-            HttpMethod.Get,
-            $"/api/v3/athlete/activities?page={page}&per_page={perPage}");
-
-        // Send the token in the Authorization header: "Bearer <token>"
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        try
-        {
-            using var response = await _httpClient.SendAsync(request, ct);
-
-            if (!response.IsSuccessStatusCode)
+        return await StravaHttpHelper.SendJsonAsync<List<StravaActivityDto>>(
+            _httpClient,
+            () =>
             {
-                var body = await response.Content.ReadAsStringAsync(ct);
-                throw new StravaAuthException(
-                    $"Strava activities request failed ({(int)response.StatusCode}): {body}");
-            }
+                var request = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    $"/api/v3/athlete/activities?page={page}&per_page={perPage}");
 
-            var activities = await response.Content.ReadFromJsonAsync<List<StravaActivityDto>>(ct);
-
-            return activities ?? new List<StravaActivityDto>();
-        }
-        catch (HttpRequestException ex)
-        {
-            // Network failure: no internet, DNS failure, certificate problem...
-            throw new StravaAuthException($"Could not reach Strava: {ex.Message}");
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            // The request timed out (the app itself is not shutting down).
-            throw new StravaAuthException("The Strava request timed out.");
-        }
+                // Send the token in the Authorization header: "Bearer <token>"
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                return request;
+            },
+            "activities request",
+            ct);
     }
 }

@@ -14,7 +14,21 @@ export interface ActivitySummary {
 
 export interface ActivitiesResponse {
   count: number
+  sportTypes: string[]
   activities: ActivitySummary[]
+}
+
+export interface ActivityFilters {
+  sportType: string
+  from: string
+  to: string
+}
+
+export interface StravaStatus {
+  connected: boolean
+  athleteId?: number
+  athleteName?: string | null
+  expiresAt?: string
 }
 
 // A single route ready to be drawn on the map.
